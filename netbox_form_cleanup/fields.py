@@ -12,6 +12,7 @@ from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.db.models.fields.related import ForeignObjectRel
 from django.utils.text import capfirst
+from django.utils.translation import gettext as _
 
 #: Never offered: bookkeeping NetBox fills in itself.
 SKIP_FIELDS = {'id', 'created', 'last_updated', 'custom_field_data'}
@@ -23,10 +24,15 @@ def _label(field):
     return capfirst(str(getattr(field, 'verbose_name', None) or field.name.replace('_', ' ')))
 
 
-def field_choices(model):
-    """(name, label) for each field of `model` a rule can hide, custom fields last."""
+def field_choices(model, custom_fields=None):
+    """
+    (name, label) for each field of `model` a rule can hide, custom fields
+    last. `custom_fields` saves a query when the caller has read them already.
+    """
     from extras.models import CustomField
 
+    if custom_fields is None:
+        custom_fields = CustomField.objects.get_for_model(model)
     choices = []
     for field in model._meta.get_fields():
         if isinstance(field, (ForeignObjectRel, GenericRelation)):
@@ -38,12 +44,13 @@ def field_choices(model):
         if isinstance(field, models.Field) and not field.editable and not field.is_relation:
             continue
         choices.append((field.name, _label(field)))
-    for cf in CustomField.objects.get_for_model(model):
-        choices.append((f'{CF_PREFIX}{cf.name}', f'{cf.label or cf.name} (custom field)'))
-    known = {name for name, _label in choices}
+    for cf in custom_fields:
+        label = _('{name} (custom field)').format(name=cf.label or cf.name)
+        choices.append((f'{CF_PREFIX}{cf.name}', label))
+    known = {name for name, _text in choices}
     for name, label in page_attributes(model):
         if name not in known:
-            choices.append((name, f'{label} (object page only)'))
+            choices.append((name, _('{name} (object page only)').format(name=label)))
             known.add(name)
     return choices
 
@@ -120,7 +127,7 @@ def page_attributes(model):
     for panel in _page_panels(model):
         key = panel_key(panel)
         if key:
-            panels.append((key, f'{panel_label(panel)} panel'))
+            panels.append((key, _('{name} panel').format(name=panel_label(panel))))
         if isinstance(panel, ObjectAttributesPanel):
             for name, attr in panel._attrs.items():
                 label = attr.label or ObjectAttributesPanel._name_to_label(name)
@@ -148,11 +155,27 @@ def public_models():
             yield model
 
 
+def _custom_fields_by_type():
+    """The active custom fields of every object type, by (app label, model name), read in one go."""
+    from extras.choices import CustomFieldStatusChoices
+    from extras.models import CustomField
+
+    by_type = {}
+    active = CustomField.objects.filter(status=CustomFieldStatusChoices.STATUS_ACTIVE)
+    for cf in active.prefetch_related('object_types'):
+        for object_type in cf.object_types.all():
+            by_type.setdefault((object_type.app_label, object_type.model), []).append(cf)
+    return by_type
+
+
 def global_field_choices():
     """Every field name any public model has, for rules without an object type."""
+    by_type = _custom_fields_by_type()
     seen = {}
     for model in public_models():
-        for name, label in field_choices(model):
+        # Custom fields belong to the concrete model, as in NetBox's get_for_model().
+        opts = model._meta.concrete_model._meta
+        for name, label in field_choices(model, by_type.get((opts.app_label, opts.model_name), ())):
             seen.setdefault(name, label)
     return sorted(seen.items(), key=lambda item: str(item[1]).lower())
 
@@ -232,7 +255,7 @@ def value_labels(model, name, value):
             labels |= _labels_of(item)
         elif isinstance(item, bool):
             labels.add('true' if item else 'false')
-        elif related is not None and str(item).strip().isdigit():
+        elif related is not None and str(item).strip().isdecimal():
             pks.append(int(str(item).strip()))
             labels.add(str(item).strip())
         elif isinstance(item, (int, float, Decimal)):

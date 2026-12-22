@@ -3,10 +3,12 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.models import ObjectType
-from dcim.models import Device
-from users.models import Group
+from dcim.models import Device, Site
+from extras.models import CustomField
+from users.models import Group, ObjectPermission
 from utilities.querydict import prepare_cloned_fields
 
+from ..fields import global_field_choices
 from ..models import FieldRule
 from .utils import NetBoxData
 
@@ -122,6 +124,42 @@ class RulePageTests(NetBoxData, TestCase):
         self.assertNotIn('fields=serial', page.context['unused_query'])
         form = self.client.get(reverse(URL + 'fieldrule_add') + '?' + rows['serial']['add_query'])
         self.assertRegex(form.content.decode(), r'value="serial"\s+selected')
+
+
+    def test_unknown_object_type_in_url(self):
+        self.assertEqual(self.client.get(reverse(URL + 'fieldrule_add') + '?object_type=x').status_code, 200)
+
+    def test_every_type_reads_custom_fields_once(self):
+        for name in ('contract', 'room'):
+            field = CustomField.objects.create(name=name, type='text')
+            field.object_types.set([ObjectType.objects.get_for_model(model) for model in (Device, Site)])
+        with self.assertNumQueries(3):  # Object types, custom fields, and the types of those.
+            names = {name for name, _label in global_field_choices()}
+        self.assertLessEqual({'cf_contract', 'cf_room'}, names)
+
+
+@override_settings(LOGIN_REQUIRED=True)
+class FieldUsagePermissionTests(NetBoxData, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.make_netbox()
+
+    def test_only_viewable_rules_are_named(self):
+        shown = self.rule(['asset_tag'], model=Device, name='Shown rule')
+        self.rule(['asset_tag', 'airflow'], model=Device, name='Other rule')
+        object_type = ObjectType.objects.get_for_model(Device)
+        rules = ObjectPermission.objects.create(name='One rule', actions=['view'], constraints={'pk': shown.pk})
+        rules.object_types.set([ObjectType.objects.get_for_model(FieldRule)])
+        devices = ObjectPermission.objects.create(name='Devices', actions=['view'])
+        devices.object_types.set([object_type])
+        for permission in (rules, devices):
+            permission.users.add(self.user)
+        self.client.force_login(self.user)
+        page = self.client.get(reverse(URL + 'field_usage'), {'object_type': object_type.pk})
+        self.assertContains(page, 'Shown rule')
+        self.assertNotContains(page, 'Other rule')
+        # Fields another rule hides already are still left out of "Hide Unused Fields".
+        self.assertNotIn('fields=airflow', page.context['unused_query'])
 
 
 @override_settings(LOGIN_REQUIRED=True)

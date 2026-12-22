@@ -19,12 +19,12 @@ class FormCleanupConfig(PluginConfig):
     name = 'netbox_form_cleanup'
     verbose_name = _('Form Cleanup')
     description = _('Hide unused or empty fields from NetBox forms, object pages and lists.')
-    version = '0.2.0'
+    version = '0.3.0'
     author = 'Matti'
     base_url = 'form-cleanup'
     # Only claim what CI tests (.github/workflows/test.yml).
     min_version = '4.7.0'
-    # hooks/ wraps NetBox 4.7 internals (DEVELOPER.md): check them before raising this.
+    # hooks/ wraps NetBox internals (DEVELOPER.md): test the final 4.8.0 before removing this.
     max_version = '4.7.99'
 
     default_settings = {
@@ -43,7 +43,7 @@ class FormCleanupConfig(PluginConfig):
 
     def ready(self):
         super().ready()
-        from . import hooks, signals
+        from . import hooks, settings, signals  # noqa: F401 (settings registers its check)
 
         hooks.apply()
         signals.connect()

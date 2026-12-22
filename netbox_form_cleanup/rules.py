@@ -23,6 +23,9 @@ _CACHE_ATTR = '_form_cleanup_rules'
 
 ON, OFF = 'on', 'off'
 
+#: "Matches a pattern" looks at this many characters of a value, no more.
+PATTERN_TEXT_LENGTH = 1000
+
 
 def get_request():
     return current_request.get()
@@ -184,7 +187,7 @@ def _test_one_of(rule, value_of, model, name):
 
 def _test_pattern(rule, value_of, model, name):
     pattern = re.compile(rule.condition_pattern, re.IGNORECASE)
-    return any(pattern.search(label) for label in value_labels(model, name, value_of(name)))
+    return any(pattern.search(label[:PATTERN_TEXT_LENGTH]) for label in value_labels(model, name, value_of(name)))
 
 
 _tests = {

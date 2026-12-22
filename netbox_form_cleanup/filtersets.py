@@ -31,6 +31,10 @@ class FieldRuleFilterSet(NetBoxModelFilterSet):
     except_group_id = django_filters.ModelMultipleChoiceFilter(
         field_name='except_groups', queryset=Group.objects.all(), label=_('Except user group (ID)'),
     )
+    except_group = django_filters.ModelMultipleChoiceFilter(
+        field_name='except_groups__name', queryset=Group.objects.all(), to_field_name='name',
+        label=_('Except user group (name)'),
+    )
 
     class Meta:
         model = FieldRule

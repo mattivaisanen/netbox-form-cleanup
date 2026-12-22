@@ -4,7 +4,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.models import ObjectType
-from dcim.forms import DeviceBulkEditForm, DeviceFilterForm, DeviceForm, SiteForm
+from dcim.forms import (
+    DeviceBulkEditForm,
+    DeviceFilterForm,
+    DeviceForm,
+    DeviceVCMembershipForm,
+    InterfaceTemplateForm,
+    SiteForm,
+)
 from dcim.models import Device, Site
 from dcim.tables import DeviceTable
 
@@ -78,6 +85,21 @@ class FormTests(NetBoxData, TestCase):
             hidden = hidden_for(form)
             self.assertIn('airflow', hidden)
             self.assertFalse(hidden & {'serial', *VC_FIELDS}, type(form).__name__)
+
+    def test_related_fields_and_tags_hide_under_the_forms_own_names(self):
+        self.rule(['tenant', 'tags', 'region'], model=Device)
+        self.as_current(self.admin)
+        hidden = hidden_for(DeviceFilterForm())
+        self.assertLessEqual({'tenant_id', 'tag'}, hidden)
+        self.assertNotIn('region_id', hidden)  # A device's region is a row of its page, not a field.
+        self.assertLessEqual({'tenant', 'add_tags', 'remove_tags'}, hidden_for(DeviceBulkEditForm()))
+
+    def test_edit_pages_with_other_form_bases(self):
+        self.rule(['description', 'vc_position'])
+        self.as_current(self.admin)
+        self.assertIn('description', hidden_for(InterfaceTemplateForm()))
+        # Not the device's own edit form: it exists to fill in the position.
+        self.assertEqual(hidden_for(DeviceVCMembershipForm(instance=self.stacked)), frozenset())
 
     def test_other_forms_untouched(self):
         self.as_current(self.admin)

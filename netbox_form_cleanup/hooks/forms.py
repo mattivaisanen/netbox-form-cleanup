@@ -12,13 +12,19 @@ a form saves changes; only where it sits on the page changes.
 Which fields a form hides is worked out the first time one of its fields
 is drawn, after the form's __init__ (and its subclasses') has finished, and
 remembered on the form. Add and edit forms (NetBoxModelForm) use every
-rule; bulk edit and filter forms describe no single object, so only
-"Always" rules count there. Other forms (login, preferences, scripts, ...)
-are never touched.
+rule, and so does any other form an object type's own add or edit page uses
+(component templates, tags, users, ...). Bulk edit and filter forms describe
+no single object, so only "Always" rules count there. Other forms (login,
+preferences, scripts, ...) are never touched.
 """
 import logging
 
+from django.core.exceptions import FieldDoesNotExist
+from django.forms import ModelForm
+
 from netbox.forms import NetBoxModelBulkEditForm, NetBoxModelFilterSetForm, NetBoxModelForm
+from netbox.models.features import model_is_public
+from netbox.registry import registry
 from utilities.templatetags import form_helpers
 
 from ..fields import is_empty, object_value
@@ -38,13 +44,57 @@ def _model_of(form):
     return getattr(meta, 'model', None) or getattr(form, 'model', None)
 
 
+def _is_page_form(form):
+    """Whether `form` is the one its model's registered add or edit page uses."""
+    model = _model_of(form)
+    if model is None or not model_is_public(model):
+        return False
+    for entry in registry['views'].get(model._meta.app_label, {}).get(model._meta.model_name, []):
+        if entry['name'] not in ('add', 'edit'):
+            continue
+        # Component pages add with `form` and edit with `model_form`.
+        for attr in ('form', 'model_form'):
+            form_class = getattr(entry['view'], attr, None)
+            if isinstance(form_class, type) and isinstance(form, form_class):
+                return True
+    return False
+
+
 def _kind(form):
-    """'object' for add/edit forms, 'always' for bulk edit and filter forms, None for other forms."""
+    """'object' for add/edit forms, 'bulk' and 'filter' for those forms, None for other forms."""
     if isinstance(form, NetBoxModelForm):
         return 'object'
-    if isinstance(form, (NetBoxModelBulkEditForm, NetBoxModelFilterSetForm)):
-        return 'always'
+    if isinstance(form, NetBoxModelBulkEditForm):
+        return 'bulk'
+    if isinstance(form, NetBoxModelFilterSetForm):
+        return 'filter'
+    if isinstance(form, ModelForm) and _is_page_form(form):
+        return 'object'
     return None
+
+
+def _is_model_field(model, name):
+    try:
+        model._meta.get_field(name)
+    except FieldDoesNotExist:
+        return False
+    return True
+
+
+def _form_names(form, kind, name):
+    """
+    The form's fields that stand for the field `name` of a rule. Filter forms
+    name a related object <name>_id and tags `tag`; forms that add and remove
+    related objects separately have add_<name> and remove_<name>.
+    """
+    names = [name]
+    # Rows that only exist on object pages stay out of forms, whatever a filter is called.
+    if _is_model_field(_model_of(form), name):
+        if kind == 'filter':
+            names += [f'{name}_id', *(['tag'] if name == 'tags' else [])]
+        else:
+            names += [f'add_{name}', f'remove_{name}']
+    return [form_name for form_name in names if form_name in form.fields]
 
 
 def _value(form, name):
@@ -68,12 +118,16 @@ def compute_hidden(form):
     if not rules:
         return frozenset()
     always_only = kind != 'object'
+    # Rule field name -> the form's own names for it, for the fields this form has.
+    form_names = {
+        name: names for rule in rules for name in rule.fields if (names := _form_names(form, kind, name))
+    }
     hidden = hidden_fields(
-        rules, form.fields, value_of=lambda name: _value(form, name), always_only=always_only, model=_model_of(form),
+        rules, form_names, value_of=lambda name: _value(form, name), always_only=always_only, model=_model_of(form),
     )
     out = set()
-    for name in hidden:
-        if name in NEVER_MOVED or name not in form.fields:
+    for name in (form_name for rule_name in hidden for form_name in form_names[rule_name]):
+        if name in NEVER_MOVED:
             continue
         if not always_only and form.fields[name].required:
             # A required field without a value must stay in sight.
