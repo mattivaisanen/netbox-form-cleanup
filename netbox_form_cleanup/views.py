@@ -3,6 +3,7 @@ from urllib.parse import urlencode
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.text import capfirst
+from django.utils.translation import gettext as _
 from django.views import View
 
 from extras.ui.panels import CustomFieldsPanel, TagsPanel
@@ -115,7 +116,11 @@ class FieldUsageView(ContentTypePermissionRequiredMixin, View):
                     'usage': rows,
                     'add_url': reverse('plugins:netbox_form_cleanup:fieldrule_add'),
                     'unused_query': urlencode(
-                        {'object_type': object_type.pk, 'fields': unused}, doseq=True,
+                        {
+                            'name': _('{type}: unused fields').format(type=type_name)[:100],
+                            'object_type': object_type.pk,
+                            'fields': unused,
+                        }, doseq=True,
                     ) if unused and total else '',
                 })
         return render(request, self.template_name, context)

@@ -27,6 +27,7 @@ class FieldRuleTable(NetBoxTable):
 
     class Meta(NetBoxTable.Meta):
         model = FieldRule
+        empty_text = _('No field rules found. A field rule hides form fields you do not use.')
         fields = (
             'pk', 'id', 'name', 'enabled', 'object_type', 'fields', 'condition', 'condition_field',
             'condition_values', 'condition_pattern', 'in_forms', 'in_detail', 'in_tables', 'groups', 'except_groups',

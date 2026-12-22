@@ -18,6 +18,8 @@ Changed:
 - Field Usage has a filter bar with *Filter* and *Clear*, and shows the number of
   objects as a badge.
 - Python 3.12 is required, as for NetBox 4.7.
+- **Hide Unused Fields** suggests a name for the rule.
+- An empty list of field rules says what a rule is for.
 
 Fixed:
 
