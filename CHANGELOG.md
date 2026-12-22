@@ -15,6 +15,8 @@ Changed:
 - *Always* rules now also hide related objects and tags on filter and bulk
   edit forms. Existing rules may hide more there than before.
 - Patterns look at the first 1000 characters of a value.
+- Field Usage has a filter bar with *Filter* and *Clear*, and shows the number of
+  objects as a badge.
 - Python 3.12 is required, as for NetBox 4.7.
 
 Fixed:
