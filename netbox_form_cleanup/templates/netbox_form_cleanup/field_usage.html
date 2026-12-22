@@ -9,23 +9,30 @@
 {% endblock %}
 
 {% block content %}
-  <div class="row mb-3">
-    <div class="col col-md-6">
-      <form method="get" class="card">
-        <div class="card-body">
-          {% render_field form.object_type %}
+  <form method="get" class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="{{ form.object_type.id_for_label }}">{{ form.object_type.label }}</label>
+          {% render_field_with_aria form.object_type %}
+          {% if form.object_type.errors %}
+            <div class="form-text text-danger" id="{{ form.object_type.auto_id }}_errors" role="alert">
+              {% for error in form.object_type.errors %}{{ error }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+            </div>
+          {% endif %}
         </div>
-        <div class="card-footer text-end">
-          <button type="submit" class="btn btn-primary">{% trans "Show" %}</button>
+        <div class="col-auto btn-list">
+          <button type="submit" class="btn btn-primary">{% trans "Filter" %}</button>
+          <a href="?" class="btn btn-outline-secondary">{% trans "Clear" %}</a>
         </div>
-      </form>
+      </div>
     </div>
-  </div>
+  </form>
 
   {% if usage is not None %}
     <div class="card">
       <h2 class="card-header d-flex justify-content-between align-items-center">
-        <span>{{ object_type }} <span class="text-secondary fs-5 fw-normal">({{ total }} {% trans "objects" %})</span></span>
+        <span>{{ object_type }} <span class="badge text-bg-secondary ms-1" title="{% trans "Objects" %}">{{ total }}</span></span>
         {% if unused_query and perms.netbox_form_cleanup.add_fieldrule %}
           <a href="{{ add_url }}?{{ unused_query }}" class="btn btn-sm btn-primary">
             <i class="mdi mdi-eye-off"></i> {% trans "Hide Unused Fields" %}
