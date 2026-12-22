@@ -147,7 +147,7 @@ def hidden_for(form):
         try:
             cached = compute_hidden(form)
         except Exception:  # Never break a form over cosmetics.
-            logger.exception('Could not work out hidden fields of %s', type(form).__name__)
+            logger.exception('Could not determine the hidden fields of %s', type(form).__name__)
             cached = frozenset()
         try:
             setattr(form, HIDDEN_ATTR, cached)

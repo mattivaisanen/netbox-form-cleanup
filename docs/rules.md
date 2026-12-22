@@ -11,11 +11,11 @@ like any other NetBox object. Every field of a rule is described in
 | Condition | Hides a field | Example |
 | --- | --- | --- |
 | *Always* | for good | Asset tags, if you don't use them |
-| *While empty* | while it has no value | Latitude and longitude while *Physical address* is empty |
-| *While value is one of* | while it has one of the values | Airflow while it is `passive` |
-| *Unless value is one of* | while it has any other value, or none | Part number, unless the manufacturer is `Example Networks` |
-| *While value matches a pattern* | while a regular expression matches | Descriptions that start with `Imported` |
-| *While empty or same as another field* | while it adds nothing new | Shipping address when it equals the physical address |
+| *When empty* | while it has no value | Latitude and longitude while *Physical address* is empty |
+| *When the value is one of* | while it has one of the values | Airflow while it is `passive` |
+| *Unless the value is one of* | while it has any other value, or none | Part number, unless the manufacturer is `Example Networks` |
+| *When the value matches a pattern* | while a regular expression matches | Descriptions that start with `Imported` |
+| *When empty or the same as another field* | while it adds nothing new | Shipping address when it equals the physical address |
 
 A condition looks at each field's own value, or at one other field that then
 decides for all of them.
@@ -64,7 +64,7 @@ current page of a list. *Configure table* still shows those columns as selected.
 ## Who rules apply to
 
 - Everyone, or only members of the rule's user groups.
-- Never members of its *Except user groups*, even if they are in both.
+- Never members of its *Excluded user groups*, even if they are in both.
 - Superusers only when they switch on *Apply field rules to me* in their
   preferences, or when the `exempt_superusers` setting is off.
 

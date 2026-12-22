@@ -20,7 +20,7 @@ class FieldRuleFilterSet(NetBoxModelFilterSet):
     global_rule = django_filters.BooleanFilter(
         field_name='object_type', lookup_expr='isnull', label=_('Applies to every object type'),
     )
-    field = django_filters.CharFilter(method='filter_field', label=_('Hides field'))
+    field = django_filters.CharFilter(method='filter_field', label=_('Hides the field'))
     condition = django_filters.MultipleChoiceFilter(choices=ConditionChoices)
     group_id = django_filters.ModelMultipleChoiceFilter(
         field_name='groups', queryset=Group.objects.all(), label=_('User group (ID)'),
@@ -29,11 +29,11 @@ class FieldRuleFilterSet(NetBoxModelFilterSet):
         field_name='groups__name', queryset=Group.objects.all(), to_field_name='name', label=_('User group (name)'),
     )
     except_group_id = django_filters.ModelMultipleChoiceFilter(
-        field_name='except_groups', queryset=Group.objects.all(), label=_('Except user group (ID)'),
+        field_name='except_groups', queryset=Group.objects.all(), label=_('Excluded user group (ID)'),
     )
     except_group = django_filters.ModelMultipleChoiceFilter(
         field_name='except_groups__name', queryset=Group.objects.all(), to_field_name='name',
-        label=_('Except user group (name)'),
+        label=_('Excluded user group (name)'),
     )
 
     class Meta:

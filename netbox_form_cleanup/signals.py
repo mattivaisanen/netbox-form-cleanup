@@ -28,7 +28,8 @@ try:
 except ImportError:  # A later NetBox renamed it: only the delete receivers are left.
     _signals_received = None
     logging.getLogger('netbox_form_cleanup').warning(
-        'Rules may stay enabled when their last user group is deleted: NetBox has changed (core.signals)'
+        'Rules can stay enabled when their last user group is deleted, because this version of NetBox works '
+        'differently (core.signals)'
     )
 
 from .models import FieldRule
@@ -86,5 +87,6 @@ def disable(rule, group):
         # NetBox's delete handler took one before removing the group; keep it so "before" lists it.
         rule.snapshot()
     rule.enabled = False
-    rule._changelog_message = _('Form Cleanup: disabled, its only user group {name} was deleted').format(name=group)
+    rule._changelog_message = _('Form Cleanup: the rule was disabled because its only user group {name} was '
+                                'deleted').format(name=group)
     rule.save()

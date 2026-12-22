@@ -18,7 +18,7 @@ from netbox.plugins import PluginConfig
 class FormCleanupConfig(PluginConfig):
     name = 'netbox_form_cleanup'
     verbose_name = _('Form Cleanup')
-    description = _('Hide unused or empty fields from NetBox forms, object pages and lists.')
+    description = _('Hide unused or empty fields in NetBox forms, object pages and lists.')
     version = '0.3.0'
     author = 'Matti'
     base_url = 'form-cleanup'

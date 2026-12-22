@@ -50,13 +50,13 @@ def _rows():
         'notifications': Notification.objects.filter(**ours),
         'bookmarks': Bookmark.objects.filter(**ours),
         'subscriptions': Subscription.objects.filter(**ours),
-        'changelog entries': ObjectChange.objects.filter(
+        'change log entries': ObjectChange.objects.filter(
             Q(changed_object_type__app_label=APP_LABEL) | Q(related_object_type__app_label=APP_LABEL)
         ),
         'journal entries': JournalEntry.objects.filter(assigned_object_type__app_label=APP_LABEL),
         'tag assignments': TaggedItem.objects.filter(content_type__app_label=APP_LABEL),
         'image attachments': ImageAttachment.objects.filter(**ours),
-        'saved table configs': TableConfig.objects.filter(**ours),
+        'saved table configurations': TableConfig.objects.filter(**ours),
         'search index entries': CachedValue.objects.filter(**ours),
         'background jobs': Job.objects.filter(**ours),
     }
@@ -90,10 +90,10 @@ def _user_configs():
 
 class Command(BaseCommand):
     help = (
-        "Delete NetBox rows that point at this plugin's field rules (changelog and journal entries, bookmarks, "
-        'notifications, tag assignments, ...), take its object type off custom fields, tags, event rules, '
-        'permissions and the like, and remove its user preferences, so NetBox keeps working after the plugin '
-        'is removed.'
+        "Delete the NetBox records that refer to this plugin's field rules, such as change log entries, "
+        "journal entries, bookmarks, notifications and tag assignments. Also remove the field rule object "
+        "type from custom fields, tags, event rules and permissions, and delete the user preferences of the "
+        "plugin. Run this command before you uninstall the plugin."
     )
 
     def add_arguments(self, parser):
@@ -114,19 +114,19 @@ class Command(BaseCommand):
             deleted = [str(obj) for obj in objects if _only_ours(obj)]
             kept = [str(obj) for obj in objects if not _only_ours(obj)]
             if kept:
-                self.stdout.write(f'{label} to take the field rule object type off: {", ".join(kept)}')
+                self.stdout.write(f"{label} to remove the field rule object type from: {', '.join(kept)}")
             if deleted:
-                self.stdout.write(f'{label} only for field rules, to delete: {", ".join(deleted)}')
+                self.stdout.write(f"{label} used only for field rules, to delete: {', '.join(deleted)}")
         if object_fields:
             names = ', '.join(str(field) for field in object_fields)
-            self.stdout.write(f'custom fields pointing at field rules, to delete: {names}')
+            self.stdout.write(f'custom fields that refer to field rules, to delete: {names}')
         if configs:
-            self.stdout.write(f'Form Cleanup preferences of {len(configs)} user(s)')
+            self.stdout.write(f'Form Cleanup preferences of {len(configs)} users')
 
         if dry_run:
             return
         if interactive and input('Remove these? [y/N] ').strip().lower() not in ('y', 'yes'):
-            self.stdout.write('Nothing removed.')
+            self.stdout.write('Nothing was removed.')
             return
 
         with transaction.atomic():
@@ -144,6 +144,6 @@ class Command(BaseCommand):
                 config.data['plugins'].pop(APP_LABEL, None)
                 config.save()
         self.stdout.write(self.style.SUCCESS(
-            'Done. You can now run "migrate netbox_form_cleanup zero", take netbox_form_cleanup out of PLUGINS '
-            'and restart NetBox.'
+            'Done. Now run "migrate netbox_form_cleanup zero", remove netbox_form_cleanup from PLUGINS and '
+            'restart NetBox.'
         ))

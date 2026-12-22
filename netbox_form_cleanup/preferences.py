@@ -14,21 +14,22 @@ preferences = {
         label=_('Hide empty fields on object pages'),
         choices=_DEFAULT_ON_OFF,
         default='',
-        description=_('Leave out fields that have no value. Default: as the administrator set it.'),
+        description=_('Hide fields that have no value. "Default" uses the setting of your administrator.'),
     ),
     'hide_empty_tables': UserPreference(
         label=_('Hide empty columns in object lists'),
         choices=_DEFAULT_ON_OFF,
         default='',
-        description=_('Leave out columns with no value on the current page. Default: as the administrator set it.'),
+        description=_('Hide columns that have no value on the current page. "Default" uses the setting of '
+                      'your administrator.'),
     ),
     'apply_to_me': UserPreference(
-        label=_('Apply field rules to me (superusers)'),
+        label=_('Apply field rules to me (superusers only)'),
         choices=(
-            ('off', _('Off: show me every field')),
-            ('on', _('On: show me what other users see')),
+            ('off', _('Off: show all fields')),
+            ('on', _('On: show what other users see')),
         ),
         default='off',
-        description=_('Superusers see every field unless this is on. No effect for other users.'),
+        description=_('Superusers see all fields unless this is on. This has no effect for other users.'),
     ),
 }
