@@ -23,7 +23,7 @@ def get_setting(name):
 def check_settings(app_configs, **kwargs):
     """Runs with manage.py commands such as migrate. No database queries."""
     return [
-        Warning(f'{PLUGIN}: {name} must be True or False. The default is used.', id=f'{PLUGIN}.W001')
+        Warning(f'{PLUGIN}: {name} must be True or False. The default value is used.', id=f'{PLUGIN}.W001')
         for name in SETTINGS
         if not isinstance(get_plugin_config(PLUGIN, name), bool)
     ]

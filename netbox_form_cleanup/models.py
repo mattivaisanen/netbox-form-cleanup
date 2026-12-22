@@ -31,11 +31,11 @@ class ConditionChoices(ChoiceSet):
 
     CHOICES = (
         (ALWAYS, _('Always'), 'blue'),
-        (EMPTY, _('While empty'), 'cyan'),
-        (IS, _('While value is one of'), 'purple'),
-        (IS_NOT, _('Unless value is one of'), 'purple'),
-        (REGEX, _('While value matches a pattern'), 'indigo'),
-        (SAME, _('While empty or same as another field'), 'orange'),
+        (EMPTY, _('When empty'), 'cyan'),
+        (IS, _('When the value is one of'), 'purple'),
+        (IS_NOT, _('Unless the value is one of'), 'purple'),
+        (REGEX, _('When the value matches a pattern'), 'indigo'),
+        (SAME, _('When empty or the same as another field'), 'orange'),
     )
 
     #: Conditions that need a condition field (the others look at each field's own value without one).
@@ -57,7 +57,7 @@ class FieldRule(NetBoxModel):
         blank=True,
         null=True,
         verbose_name=_('object type'),
-        help_text=_('Leave blank to apply to every object type that has these fields.'),
+        help_text=_('Leave blank to apply the rule to every object type that has these fields.'),
     )
     fields = ArrayField(
         base_field=models.CharField(max_length=100),
@@ -71,12 +71,13 @@ class FieldRule(NetBoxModel):
         default=ConditionChoices.ALWAYS,
     )
     condition_field = models.CharField(
-        verbose_name=_('condition field'),
+        verbose_name=_('field to check'),
         max_length=100,
         blank=True,
         help_text=_(
-            'Another field the condition looks at instead of each hidden field\'s own value (required for '
-            '"same as": hide each field while it is empty or has this field\'s value).'
+            'The rule checks this field instead of each hidden field. Required for the condition "When empty '
+            'or the same as another field", which hides each field that is empty or has the same value as '
+            'this field.'
         ),
     )
     condition_values = ArrayField(
@@ -85,46 +86,49 @@ class FieldRule(NetBoxModel):
         default=list,
         verbose_name=_('condition values'),
         help_text=_(
-            'For "value is one of" / "unless value is one of". Related objects match by name, slug or ID, '
-            'choices by value (e.g. active), checkboxes by true or false, numbers by value. Not case sensitive.'
+            'Used by the conditions "When the value is one of" and "Unless the value is one of". Objects '
+            'match by name, slug or ID, choices by value (for example, active), checkboxes by true or false, '
+            'and numbers by value. Uppercase and lowercase letters are treated the same.'
         ),
     )
     in_forms = models.BooleanField(
         verbose_name=_('forms'),
         default=True,
-        help_text=_('Move the fields into "More Fields" on add and edit forms (bulk edit and filter forms: '
-                    '"Always" rules only).'),
+        help_text=_('Move the fields to the "More Fields" section of add and edit forms. In bulk edit and '
+                    'filter forms, only "Always" rules apply.'),
     )
     in_detail = models.BooleanField(
         verbose_name=_('object pages'),
         default=True,
-        help_text=_('Leave the fields out of object pages.'),
+        help_text=_('Hide the fields on object pages.'),
     )
     in_tables = models.BooleanField(
         verbose_name=_('object lists'),
         default=False,
-        help_text=_('Remove the fields from object lists ("Always" rules only).'),
+        help_text=_('Hide the fields in object lists. Only "Always" rules apply.'),
     )
     groups = models.ManyToManyField(
         to='users.Group',
         related_name='+',
         blank=True,
         verbose_name=_('user groups'),
-        help_text=_('Apply only to members of these groups. Leave blank for everyone.'),
+        help_text=_('Apply the rule only to members of these groups. Leave blank to apply it to all users.'),
     )
     except_groups = models.ManyToManyField(
         to='users.Group',
         related_name='+',
         blank=True,
-        verbose_name=_('except user groups'),
-        help_text=_('Never apply to members of these groups, e.g. the admins who need every field.'),
+        verbose_name=_('excluded user groups'),
+        help_text=_('Never apply the rule to members of these groups, for example administrators who need '
+                    'every field.'),
     )
     condition_pattern = models.CharField(
         verbose_name=_('condition pattern'),
         max_length=500,
         blank=True,
-        help_text=_('For "matches a pattern": a regular expression, searched anywhere in the value, '
-                    'not case sensitive. Related objects match by name, slug or ID.'),
+        help_text=_('Used by the condition "When the value matches a pattern". A regular expression that can '
+                    'match any part of the value. Uppercase and lowercase letters are treated the same. '
+                    'Objects match by name, slug or ID.'),
     )
     comments = models.TextField(verbose_name=_('comments'), blank=True)
 
@@ -166,28 +170,29 @@ class FieldRule(NetBoxModel):
         fields = [f.strip() for f in (self.fields or []) if f and f.strip()]
         self.fields = list(dict.fromkeys(fields))
         if not self.fields:
-            errors['fields'] = _('Name at least one field.')
+            errors['fields'] = _('Select at least one field.')
         known = self.known_fields()
         if known is not None:
             unknown = [f for f in self.fields if f not in known]
             if unknown:
-                errors['fields'] = _('Unknown field(s): {names}.').format(names=', '.join(unknown))
+                errors['fields'] = _('Unknown fields: {names}.').format(names=', '.join(unknown))
         self.condition_values = [v.strip() for v in (self.condition_values or []) if v and v.strip()]
         self.condition_pattern = (self.condition_pattern or '').strip()
         if self.condition_field:
             if self.condition == ConditionChoices.ALWAYS:
-                errors['condition_field'] = _('"Always" needs no other field.')
+                errors['condition_field'] = _('The condition "Always" does not use another field.')
             elif known is not None and self.condition_field not in known:
                 errors['condition_field'] = _('Unknown field: {name}.').format(name=self.condition_field)
             elif self.condition == ConditionChoices.SAME and self.condition_field in self.fields:
-                errors['condition_field'] = _('Pick a field other than the hidden ones.')
+                errors['condition_field'] = _('Select a field that the rule does not hide.')
         elif self.condition in ConditionChoices.NEEDS_FIELD:
-            errors['condition_field'] = _('Pick the other field.')
+            errors['condition_field'] = _('Select the field to compare with.')
         if self.condition in ConditionChoices.NEEDS_VALUES:
             if not self.condition_values:
                 errors['condition_values'] = _('Enter at least one value.')
         elif self.condition_values:
-            errors['condition_values'] = _('Values only work with "value is one of" conditions.')
+            errors['condition_values'] = _('Values can only be used with the conditions "When the value is '
+                                           'one of" and "Unless the value is one of".')
         if self.condition in ConditionChoices.NEEDS_PATTERN:
             if not self.condition_pattern:
                 errors['condition_pattern'] = _('Enter a pattern.')
@@ -195,15 +200,16 @@ class FieldRule(NetBoxModel):
                 try:
                     re.compile(self.condition_pattern)
                 except re.error as e:
-                    errors['condition_pattern'] = _('Not a valid pattern: {error}.').format(error=e)
+                    errors['condition_pattern'] = _('The pattern is not valid: {error}.').format(error=e)
         elif self.condition_pattern:
-            errors['condition_pattern'] = _('A pattern only works with "matches a pattern".')
+            errors['condition_pattern'] = _('A pattern can only be used with the condition "When the value '
+                                            'matches a pattern".')
         panels = [name for name in self.fields if name.startswith(PANEL_PREFIX)]
         if panels and self.condition != ConditionChoices.ALWAYS:
-            errors['condition'] = _('Whole panels can only be hidden with "Always".')
+            errors['condition'] = _('A whole panel can only be hidden with the condition "Always".')
         if self.in_tables and self.condition != ConditionChoices.ALWAYS:
-            errors['in_tables'] = _('Object lists only support "Always" rules.')
+            errors['in_tables'] = _('Object lists only support the condition "Always".')
         if not (self.in_forms or self.in_detail or self.in_tables):
-            errors['in_forms'] = _('Pick at least one place to hide the fields.')
+            errors['in_forms'] = _('Select at least one place where the fields are hidden.')
         if errors:
             raise ValidationError(errors)

@@ -11,7 +11,7 @@ class ObjectTypeAttr(attrs.ObjectAttribute):
     def render(self, obj, context):
         object_type = self.get_value(obj)
         if object_type is None:
-            return format_html('<span class="text-muted">{}</span>', _('Every object type'))
+            return format_html('<span class="text-muted">{}</span>', _('All object types'))
         return format_html('{}', object_type_name(object_type))
 
 
@@ -36,4 +36,4 @@ class FieldRuleScopePanel(panels.ObjectAttributesPanel):
     in_detail = attrs.BooleanAttr('in_detail', label=_('Object pages'))
     in_tables = attrs.BooleanAttr('in_tables', label=_('Object lists'))
     groups = attrs.RelatedObjectListAttr('groups', label=_('User groups'), linkify=True)
-    except_groups = attrs.RelatedObjectListAttr('except_groups', label=_('Except user groups'), linkify=True)
+    except_groups = attrs.RelatedObjectListAttr('except_groups', label=_('Excluded user groups'), linkify=True)

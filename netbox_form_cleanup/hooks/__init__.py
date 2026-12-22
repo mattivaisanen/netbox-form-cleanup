@@ -20,5 +20,5 @@ def apply():
             import_module(f'.{name}', __name__).apply()
         except (ImportError, AttributeError) as e:
             # This NetBox lacks something the wrapper needs: leave its own pages as they are.
-            logger.warning('Fields are not hidden on %s: NetBox has changed (%s)', name, e)
+            logger.warning('Fields are not hidden on %s because this version of NetBox works differently (%s)', name, e)
     _applied = True

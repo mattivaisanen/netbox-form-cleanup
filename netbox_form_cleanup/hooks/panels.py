@@ -115,7 +115,7 @@ def _wrap_attributes():
             if len(kept) != len(rows):
                 ctx = {**ctx, 'attrs': kept, EMPTIED: not kept}
         except Exception:  # Never break a page over cosmetics.
-            logger.exception('Could not leave out attributes of %s', type(self).__name__)
+            logger.exception('Could not hide attributes of %s', type(self).__name__)
             return ctx
         return ctx
 
@@ -161,7 +161,7 @@ def _wrap_custom_fields():
                     cleaned[group] = kept
             return cleaned
         except Exception:
-            logger.exception('Could not leave out custom fields of %s', type(self).__name__)
+            logger.exception('Could not hide custom fields of %s', type(self).__name__)
             return groups
 
     wrapped._form_cleanup = True

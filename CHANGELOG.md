@@ -20,6 +20,10 @@ Changed:
 - Python 3.12 is required, as for NetBox 4.7.
 - **Hide Unused Fields** suggests a name for the rule.
 - An empty list of field rules says what a rule is for.
+- All texts are reviewed and use clear, standard English. *Condition field* is
+  now *Field to check* and *Except user groups* is *Excluded user groups*.
+  Stored values, settings and API fields keep their names; column headings in
+  exports and label texts in the API follow the new texts.
 
 Fixed:
 

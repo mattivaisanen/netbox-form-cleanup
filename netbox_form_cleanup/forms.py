@@ -51,10 +51,10 @@ class FieldRuleForm(NetBoxModelForm):
     )
     fields = forms.MultipleChoiceField(
         label=_('Fields'),
-        help_text=_('Fields to hide.'),
+        help_text=_('The fields to hide.'),
     )
     condition_field = forms.ChoiceField(
-        label=_('Condition field'),
+        label=_('Field to check'),
         required=False,
         help_text=FieldRule._meta.get_field('condition_field').help_text,
     )
@@ -65,7 +65,7 @@ class FieldRuleForm(NetBoxModelForm):
         help_text=FieldRule._meta.get_field('groups').help_text,
     )
     except_groups = DynamicModelMultipleChoiceField(
-        label=_('Except user groups'),
+        label=_('Excluded user groups'),
         queryset=Group.objects.all(),
         required=False,
         help_text=FieldRule._meta.get_field('except_groups').help_text,
@@ -95,13 +95,13 @@ class FieldRuleForm(NetBoxModelForm):
 
     #: Per condition: (label, help text) of the other field, values and pattern; None leaves the input out.
     OTHER_FIELD_OPTIONAL = (
-        _('Look at another field'),
-        _('Optional. Leave blank to check each hidden field\'s own value.'),
+        _('Check another field'),
+        _('Optional. Leave blank to check the value of each hidden field.'),
     )
     VALUES = (
         _('Values'),
-        _('Comma separated. Names, slugs or IDs of objects, choice values such as active, numbers, '
-          'or true / false. Not case sensitive.'),
+        _('Separate values with commas. Enter names, slugs or IDs of objects, choice values such as active, '
+          'numbers, or true and false. Uppercase and lowercase letters are treated the same.'),
     )
     CONDITION_INPUTS = {
         ConditionChoices.ALWAYS: (None, None, None),
@@ -110,12 +110,14 @@ class FieldRuleForm(NetBoxModelForm):
         ConditionChoices.IS_NOT: (OTHER_FIELD_OPTIONAL, VALUES, None),
         ConditionChoices.REGEX: (OTHER_FIELD_OPTIONAL, None, (
             _('Pattern'),
-            _('A regular expression, found anywhere in the value, not case sensitive. '
-              'E.g. ^0(\\.0+)?$ for zero, or ^lab- for names starting with lab-.'),
+            _('A regular expression that can match any part of the value. Uppercase and lowercase letters '
+              'are treated the same. For example, ^0(\\.0+)?$ matches zero, and ^lab- matches names that '
+              'start with lab-.'),
         )),
         ConditionChoices.SAME: (
-            (_('Other field'), _('Each field shows only when it has a value that differs from this field, '
-                                 'e.g. Out-of-band IP only when it is not the Primary IPv4.')),
+            (_('Field to compare with'), _('Each field is shown only when its value is different from the value of '
+                                 'this field. For example, show the out-of-band IP only when it is not the '
+                                 'same as the primary IPv4 address.')),
             None, None,
         ),
     }
@@ -141,7 +143,7 @@ class FieldRuleForm(NetBoxModelForm):
 
         # Changing the condition draws the form again with only the inputs it needs.
         self.fields['condition'].widget = HTMXSelect(choices=ConditionChoices)
-        self.fields['condition'].help_text = _('When to hide the fields.')
+        self.fields['condition'].help_text = _('When the fields are hidden.')
         condition = get_field_value(self, 'condition') or ConditionChoices.ALWAYS
         self.condition = condition if condition in self.CONDITION_INPUTS else ConditionChoices.ALWAYS
         names = ('condition_field', 'condition_values', 'condition_pattern')
@@ -175,7 +177,8 @@ class FieldRuleImportForm(NetBoxModelImportForm):
         label=_('Object type'),
         queryset=_object_types(),
         required=False,
-        help_text=_("Object type as app_label.model, e.g. dcim.site. Blank for every type."),
+        help_text=_('Object type in the format app_label.model, for example dcim.site. Leave blank for all '
+                    'object types.'),
     )
     condition = CSVChoiceField(label=_('Condition'), choices=ConditionChoices, required=False)
     groups = CSVModelMultipleChoiceField(
@@ -186,7 +189,7 @@ class FieldRuleImportForm(NetBoxModelImportForm):
         help_text=_('Group names separated by commas, in double quotes.'),
     )
     except_groups = CSVModelMultipleChoiceField(
-        label=_('Except user groups'),
+        label=_('Excluded user groups'),
         queryset=Group.objects.all(),
         required=False,
         to_field_name='name',
@@ -226,7 +229,7 @@ class FieldRuleBulkEditForm(NetBoxModelBulkEditForm):
     in_tables = forms.NullBooleanField(label=_('Object lists'), required=False, widget=BulkEditNullBooleanSelect())
     groups = DynamicModelMultipleChoiceField(label=_('User groups'), queryset=Group.objects.all(), required=False)
     except_groups = DynamicModelMultipleChoiceField(
-        label=_('Except user groups'), queryset=Group.objects.all(), required=False,
+        label=_('Excluded user groups'), queryset=Group.objects.all(), required=False,
     )
     description = forms.CharField(label=_('Description'), max_length=200, required=False)
     comments = CommentField()

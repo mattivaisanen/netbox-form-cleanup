@@ -32,7 +32,7 @@ Under the user menu → *Preferences* → *Plugins*:
 | --- | --- | --- |
 | Hide empty fields on object pages | Default / On / Off | Overrides `hide_empty_detail` for this user. |
 | Hide empty columns in object lists | Default / On / Off | Overrides `hide_empty_tables` for this user. |
-| Apply field rules to me (superusers) | Off / On | A superuser sees what other users see. No effect for other users. |
+| Apply field rules to me (superusers only) | Off / On | A superuser sees what other users see. No effect for other users. |
 
 Admins can set defaults for everyone with NetBox's own
 `DEFAULT_USER_PREFERENCES`, for example
@@ -44,15 +44,15 @@ Admins can set defaults for everyone with NetBox's own
 | --- | --- |
 | Object type | One object type, or blank for every type that has the fields. |
 | Fields | The fields to hide, by name as on the object's form (`serial`, `tenant`). Custom fields are `cf_<name>`. Rows that only exist on the object page (a device's `total_weight`, `gps_coordinates`) are offered too, marked *object page only*; they have no form field or column. Whole panels of the object page are offered as `panel:<app.model>` for tables of related objects (a device's `panel:dcim.virtualdevicecontext`) and `panel:<title>` for others (`panel:management`); they can only be hidden with *Always*. The form offers the object type's fields, or every field name of every type when blank. |
-| Condition | *Always*; *While empty*; *While value is one of*; *Unless value is one of*; *While value matches a pattern*; *While empty or same as another field*. The form shows only the inputs the chosen condition needs. |
-| Condition field (form: *Look at another field* / *Other field*) | Optional except for *same as*. Blank: each hidden field is judged by its own value. Set: that field's value decides for all the hidden fields. *Same as*: each field shows only when it has a value that differs from this one. |
+| Condition | *Always*; *When empty*; *When the value is one of*; *Unless the value is one of*; *When the value matches a pattern*; *When empty or the same as another field*. The form shows only the inputs the chosen condition needs. |
+| Field to check (form: *Check another field* / *Field to compare with*) | Optional except for *same as*. Blank: each hidden field is judged by its own value. Set: that field's value decides for all the hidden fields. *Same as*: each field shows only when it has a value that differs from this one. |
 | Condition values (form: *Values*) | *Value is one of* / *unless value is one of* only. Related objects match by name, slug, model (device types) or ID; choices by value (`active`); checkboxes by `true` / `false`; numbers by value (`0` matches 0.0); anything else by its text. Not case sensitive. A field without a value matches nothing, so *unless* hides empty fields too. |
 | Condition pattern (form: *Pattern*) | *Matches a pattern* only. A Python regular expression, searched anywhere in the value, not case sensitive; related objects match by name, slug or ID, numbers as written without trailing zeros (`^0$` matches 0.0). An empty value matches nothing, and only the first 1000 characters of a value are looked at. |
 | Forms | Move the fields into *More Fields* on add and edit forms; bulk edit and filter forms with *Always* rules, where related objects and tags are hidden under those forms' own names (*Tenant* hides the `tenant_id` filter, *Tags* hides *Add tags*). On by default. |
-| Object pages | Leave the fields out of object pages. On by default. |
+| Object pages | Hide the fields on object pages. On by default. |
 | Object lists | Remove the fields' columns from object lists. *Always* rules only. Off by default. |
 | User groups | Apply only to members of these groups. Blank: everyone. |
-| Except user groups | Never apply to members of these groups, even if they are in *User groups* too. |
+| Excluded user groups | Never apply to members of these groups, even if they are in *User groups* too. |
 
 CSV import columns: `name`, `description`, `enabled`, `object_type`
 (`app_label.model`, blank for every type), `fields` (comma separated, in
