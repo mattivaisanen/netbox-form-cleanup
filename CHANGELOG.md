@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-22)
+
+New:
+
+- Rules also work on the add and edit forms of component templates, tags,
+  custom fields, config contexts, users, groups and the other object types
+  they were offered for but had no effect on.
+- REST API: rules can be filtered by `except_group` (name).
+- A warning when a setting is not `True` or `False`.
+
+Changed:
+
+- *Always* rules now also hide related objects and tags on filter and bulk
+  edit forms. Existing rules may hide more there than before.
+- Patterns look at the first 1000 characters of a value.
+- Python 3.12 is required, as for NetBox 4.7.
+
+Fixed:
+
+- Field Usage names only the rules you may view.
+- Rules for every object type open and save faster, and Field Usage reads its
+  counts in far fewer queries.
+- An unknown object type in the address of the rule form no longer causes an
+  error.
 
 ## 0.2.0 (2026-11-21)
 

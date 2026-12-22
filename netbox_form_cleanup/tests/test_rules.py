@@ -240,6 +240,9 @@ class ValueConditionTests(NetBoxData, TestCase):
         rule = self.rule(['cluster', 'serial'], model=Device, condition=ConditionChoices.REGEX,
                          condition_field='device_type', condition_pattern='model \\d')
         self.assertEqual(self.hidden(rule, self.plain, ['cluster', 'serial']), {'cluster', 'serial'})
+        # Only the start of a long text is looked at.
+        rule = self.rule(['comments'], model=Device, condition=ConditionChoices.REGEX, condition_pattern='end')
+        self.assertEqual(self.hidden(rule, None, ['comments'], value_of=lambda n: 'x' * 5000 + 'end'), set())
         # Zero, however written.
         rule = self.rule(['total_weight'], model=Device, condition=ConditionChoices.REGEX,
                          condition_pattern='^0$')

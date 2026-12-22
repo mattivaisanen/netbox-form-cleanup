@@ -96,7 +96,7 @@ class FieldUsageView(ContentTypePermissionRequiredMixin, View):
                 if hasattr(queryset, 'restrict'):
                     queryset = queryset.restrict(request.user, 'view')
                 total = queryset.count()
-                rows = usage.field_usage(model, queryset)
+                rows = usage.field_usage(model, queryset, request.user)
                 type_name = capfirst(str(model._meta.verbose_name))
                 for row in rows:
                     counted = total and row['filled'] is not None
@@ -107,7 +107,7 @@ class FieldUsageView(ContentTypePermissionRequiredMixin, View):
                         'object_type': object_type.pk,
                         'fields': row['name'],
                     })
-                unused = [row['name'] for row in rows if row['filled'] == 0 and not row['rules']]
+                unused = [row['name'] for row in rows if row['filled'] == 0 and not row['has_rule']]
                 context.update({
                     'object_type': object_type,
                     'model': model,

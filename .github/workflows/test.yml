@@ -1,13 +1,19 @@
 name: Test
 
-# Pull requests only (a merge to main was already tested as its PR), and two
-# jobs rather than four, to save Actions minutes.
+# Pull requests test the newest supported NetBox only, to save minutes.
+# Run by hand before a release to test the oldest one too.
 on:
   pull_request:
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   workflow_dispatch:
 
-# A newer push to the same pull request cancels the run still going.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run still going.
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
@@ -19,15 +25,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest supported release on its own, and the latest tested one
-        # next to netbox-change-approval.
-        include:
-          - netbox: v4.7.0
-            plugins: none
-          - netbox: v4.7.3
-            plugins: all
+        netbox: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["v4.7.0", "v4.7.7"]') || fromJSON('["v4.7.7"]') }}
+
+    # The newest NetBox is tested next to netbox-change-approval, the oldest one with this plugin alone.
     env:
-      NETBOX_REF: ${{ matrix.netbox }}
+      WITH_CHANGE_APPROVAL: ${{ matrix.netbox != 'v4.7.0' }}
 
     services:
       postgres:
@@ -61,37 +63,37 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: netbox-community/netbox
-          ref: ${{ env.NETBOX_REF }}
+          ref: ${{ matrix.netbox }}
           path: netbox
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: netbox/requirements.txt
 
+      # Before the slow steps, so a style error fails within a minute.
       - name: Lint
-        if: matrix.plugins == 'none'
-        run: pipx run ruff check plugin
-
-      - name: Install NetBox + plugin
+        working-directory: plugin
         run: |
-          pip install --upgrade pip
+          pip install 'ruff==0.16.9'
+          ruff check .
+
+      - name: Install NetBox and the plugin
+        run: |
           pip install -r netbox/requirements.txt
           pip install -e plugin
 
-      - name: Install optional plugins
-        if: matrix.plugins == 'all'
-        run: |
-          # The version deployed next to this plugin (0.5.3, "Release 0.5.3" commit; that version has no tag yet).
-          pip install git+https://github.com/mattivaisanen/netbox-change-approval.git@fb211ab4ff60f38e7652294ca749b9f46e505bc7
+      # Pinned to 0.5.3, which has no tag of its own.
+      - name: Install netbox-change-approval
+        if: env.WITH_CHANGE_APPROVAL == 'true'
+        run: pip install git+https://github.com/mattivaisanen/netbox-change-approval.git@fb211ab4ff60f38e7652294ca749b9f46e505bc7
 
       - name: Configure NetBox
-        env:
-          PLUGIN_SET: ${{ matrix.plugins }}
         run: |
-          if [ "$PLUGIN_SET" = "all" ]; then
+          PLUGINS="['netbox_form_cleanup']"
+          if [ "$WITH_CHANGE_APPROVAL" = "true" ]; then
             PLUGINS="['netbox_form_cleanup', 'netbox_change_approval']"
-          else
-            PLUGINS="['netbox_form_cleanup']"
           fi
           cat > netbox/netbox/netbox/configuration.py << PYEOF
           ALLOWED_HOSTS = ['*']
@@ -111,18 +113,15 @@ jobs:
           PLUGINS = ${PLUGINS}
           PYEOF
 
-      - name: Run migrations
-        working-directory: netbox/netbox
-        run: python manage.py migrate
-
       - name: Collect static files
         working-directory: netbox/netbox
         run: python manage.py collectstatic --no-input
 
-      - name: Check for migration drift
+      # Needs no migrated database; the tests build their own.
+      - name: Check for missing migrations
         working-directory: netbox/netbox
         run: python manage.py makemigrations netbox_form_cleanup --check --dry-run
 
-      - name: Run plugin test suite
+      - name: Run the tests
         working-directory: netbox/netbox
         run: python manage.py test netbox_form_cleanup

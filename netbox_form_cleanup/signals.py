@@ -13,6 +13,7 @@ Two ways a deletion reaches a rule:
 Except user groups need nothing: losing one only stops an exception for
 members of a group that no longer exists.
 """
+import logging
 from threading import local
 
 from django.contrib.contenttypes.models import ContentType
@@ -26,6 +27,9 @@ try:
     from core.signals import _signals_received
 except ImportError:  # A later NetBox renamed it: only the delete receivers are left.
     _signals_received = None
+    logging.getLogger('netbox_form_cleanup').warning(
+        'Rules may stay enabled when their last user group is deleted: NetBox has changed (core.signals)'
+    )
 
 from .models import FieldRule
 

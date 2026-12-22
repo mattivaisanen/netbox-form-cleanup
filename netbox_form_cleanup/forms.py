@@ -124,10 +124,11 @@ class FieldRuleForm(NetBoxModelForm):
         super().__init__(*args, **kwargs)
         object_type = None
         value = get_field_value(self, 'object_type')
-        if value:
-            object_type = value if isinstance(value, ObjectType) else (
-                ObjectType.objects.filter(pk=value).first()
-            )
+        if isinstance(value, ObjectType):
+            object_type = value
+        elif str(value or '').isdecimal():
+            # Anything else in the URL is ignored: the form then offers every type's fields.
+            object_type = ObjectType.objects.filter(pk=value).first()
         choices = _choices_for(object_type)
         # Keep saved names a model no longer has, so editing does not drop them silently.
         known = {name for name, _label in choices}

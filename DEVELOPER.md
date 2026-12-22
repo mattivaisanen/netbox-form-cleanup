@@ -7,7 +7,8 @@ How the plugin works and why, for anyone changing it.
 `models.FieldRule` is a NetBoxModel (change log, tags, custom fields, REST
 API). `fields.py` says which field names a rule may use (`field_choices()`:
 a model's forward fields and many-to-many fields, plus `cf_<name>` for
-custom fields; `global_field_choices()`: the union over every public model)
+custom fields; `global_field_choices()`: the union over every public model,
+which reads all custom fields in one go rather than once per model)
 and what counts as empty (`is_empty()`: `None`, blank strings, empty
 lists, related managers without objects; `False` and `0` are values).
 `field_choices()` also offers `page_attributes()`: the row names of the
@@ -20,7 +21,8 @@ model label for `ObjectsTablePanel`, else the slugified title).
 `rules.py` decides what applies to the current request:
 
 - `active_rules(request)`: enabled rules whose user groups (if any) include
-  the user and whose except user groups do not (`applies_to()`), read with one query once per request and kept on the request.
+  the user and whose except user groups do not (`applies_to()`), read once
+  per request and kept on the request.
   Superusers get none unless `exempt_superusers` is off or their
   `apply_to_me` preference is on. The request comes from
   `netbox.context.current_request`, which NetBox's middleware sets.
@@ -62,7 +64,8 @@ connected from `ready()` with `dispatch_uid`s.
 Everything is wired in `hooks/` from `ready()`. Each wrapper calls
 NetBox's own code first, only changes what is drawn, and falls back to
 NetBox's result when something unexpected happens (a page never breaks
-over cosmetics). Check these on every NetBox upgrade; each has tests.
+over cosmetics). When NetBox no longer has something a wrapper needs, that
+wrapper is left out with a warning in the log. Check these on every NetBox upgrade; each has tests.
 
 | NetBox internal | Wrapper | Why |
 | --- | --- | --- |
@@ -87,22 +90,35 @@ keeps the field inside its `<form>`, so it is still submitted.
 
 Which fields a form hides is worked out on the first `render_field` of that
 form (`hooks.forms.hidden_for()`), after every `__init__` in the form's
-class chain has run, and cached on the form. Add and edit forms
-(`NetBoxModelForm`) use every rule and judge *When empty* by the field's
-current value (submitted data, else initial). Bulk edit and filter forms
-(`NetBoxModelBulkEditForm`, `NetBoxModelFilterSetForm`) describe no single
-object, so only *Always* rules count. Other forms are never touched.
+class chain has run, and cached on the form. `_kind()` decides which rules
+count:
+
+- Add and edit forms use every rule and judge conditions by the field's
+  current value (submitted data, else initial). These are `NetBoxModelForm`s,
+  and other `ModelForm`s that the model's registered `add` or `edit` view uses
+  (component templates, tags, users...). Checking the registered view leaves
+  out forms for one special task, such as adding a device to a virtual chassis.
+- Bulk edit and filter forms (`NetBoxModelBulkEditForm`,
+  `NetBoxModelFilterSetForm`) describe no single object, so only *Always*
+  rules count.
+- Other forms are never touched.
+
+A form can have its own name for a model field: `tenant_id` and `tag` on
+filter forms, `add_tags` and `remove_tags` on bulk edit. `_form_names()` maps a
+rule's name to those, for real model fields only.
 
 ## Field Usage page
 
 `views.FieldUsageView` (needs `view_fieldrule`) counts, per field of the
 picked type (`usage.field_usage()`), the objects the user may view that
-have a value: one `count()` per field, with "empty" matching
+have a value, in one aggregate query plus one per many-to-many field (and one
+per field if the aggregate fails). "Empty" matches
 `fields.is_empty()` (NULL, blank text, empty arrays or JSON, no related
 objects; custom fields by their `custom_field_data` key). Page-only rows
 and panels have no stored value and show no count. The *Rule* buttons link
 to the add form with `object_type`, `fields` and `name` in the query
-string, which NetBox's edit view uses as initial data.
+string, which NetBox's edit view uses as initial data. Only rules the user may
+view are named, but *Hide Unused Fields* skips fields any enabled rule hides.
 
 ## Uninstalling
 
@@ -110,25 +126,20 @@ string, which NetBox's edit view uses as initial data.
 rows about field rules (change log, journal, bookmarks, notifications, tag
 assignments, search cache, jobs...), takes the field rule object type off
 custom fields, tags, event rules, permissions and the like, and removes
-`plugins.netbox_form_cleanup` from every user's preferences. Same shape as
-the uninstall commands of Matti's other plugins.
+`plugins.netbox_form_cleanup` from every user's preferences.
 
 ## Design decisions
 
-Agreed with Matti on 2026-10-25, kept up to date since:
-
 - Display only: hidden fields move into *More Fields* (still submitted),
   never removed; the REST API, GraphQL, exports and data are untouched.
-- Rules are UI-managed NetBoxModel objects, like the other plugins' rules.
-  Conditions: Always, While empty, value is / is not one of, pattern, same
-  as another field (added 2026-10-25).
+- Rules are NetBoxModel objects managed in the UI, so change log, permissions
+  and the REST API come from NetBox.
 - A required field without a value is never hidden; the section opens on
   errors.
 - Superusers see everything unless they opt in (`apply_to_me`).
 - Hiding empty fields is a global setting plus a per-user preference.
-- Field Usage page added 2026-11-01.
-- Mapping existing devices to the configuration they were imported from
-  belongs to netbox-fortigate-importer, not this plugin.
+- Patterns use Python's `re`, which has no time limit, on at most 1000
+  characters of a value (`rules.PATTERN_TEXT_LENGTH`).
 - No runtime dependencies and no required plugins; `min_version` and
   `max_version` follow the CI matrix and the wrapped internals above.
 
@@ -136,7 +147,7 @@ Agreed with Matti on 2026-10-25, kept up to date since:
 
 - Form fields drawn without `render_field`: the comments box and the
   changelog message (fixed places in NetBox's form template), inline field
-  rows, tabbed groups.
+  rows. Fields in tabbed groups do go through it and are moved.
 - Attribute rows on object pages drawn from hand-written templates. Their
   Tags, Comments and Custom Fields panels are covered (see the table).
 - The REST API, GraphQL and exports: hiding is a display choice.
@@ -154,6 +165,6 @@ python manage.py test netbox_form_cleanup
 Field Usage, CSV import, REST API). With netbox-change-approval installed the tests
 write as an approved change would.
 
-CI (`.github/workflows/test.yml`) runs on pull requests only, two jobs:
-the oldest supported NetBox alone and the latest tested one next to
-netbox-change-approval.
+CI (`.github/workflows/test.yml`) tests pull requests on the newest supported
+NetBox, next to netbox-change-approval. Run it by hand before a release to also
+test the oldest supported NetBox with this plugin alone.
