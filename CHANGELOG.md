@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+New:
+
+- Rules can hide content that other plugins add to object pages, such as
+  cards on a device page. It is listed with the plugin's name in the field list
+  and is hidden as a whole.
+
 ## 0.3.0 (2026-12-22)
 
 New:

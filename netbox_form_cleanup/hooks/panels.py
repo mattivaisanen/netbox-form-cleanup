@@ -8,6 +8,8 @@ using NetBox's layouts are built from:
   left with no rows.
 - CommentsPanel / TagsPanel should_render: skip when hidden or empty.
 - Panel.render: skip a whole panel a rule names as panel:<...>.
+- Template extensions of other plugins (PluginTemplateExtension): their
+  page content is skipped when a rule names panel:extension:<plugin>.<class>.
 
 Pages drawn from hand-written templates (most plugins' own object pages)
 show tags, comments and custom fields by including NetBox's shared panel
@@ -22,13 +24,14 @@ templates instead, so those are covered too:
 import functools
 import logging
 
+from django.core.signals import request_started
 from django.template.loader_tags import IncludeNode
 
 from extras.ui.panels import TagsPanel
 from netbox.models.features import CustomFieldsMixin
 from netbox.ui.panels import CommentsPanel, ObjectAttributesPanel, Panel
 
-from ..fields import CF_PREFIX, is_empty, object_value, panel_key
+from ..fields import CF_PREFIX, EXTENSION_METHODS, draws_page_content, extension_key, is_empty, object_value, panel_key
 from ..rules import DETAIL, get_request, hidden_fields, hide_empty, rules_for
 
 logger = logging.getLogger('netbox_form_cleanup')
@@ -250,7 +253,46 @@ def _wrap_included_panels():
     IncludeNode.render = wrapped
 
 
+def _extension_method(method):
+    """A template extension's page method that draws nothing when a rule hides that extension's content."""
+    @functools.wraps(method)
+    def wrapped(self):
+        obj = getattr(self, 'context', {}).get('object')
+        if obj is not None and hasattr(obj, '_meta'):
+            try:
+                key = extension_key(type(self))
+                rules, _drop_empty = _detail_state(obj)
+                if key in _hidden(rules, obj, {key}):
+                    return ''
+            except Exception:  # Never break a page over cosmetics.
+                logger.exception('Could not check content of %s', type(self).__name__)
+        return method(self)
+
+    wrapped._form_cleanup = True
+    return wrapped
+
+
+def wrap_extensions(**kwargs):
+    """
+    Wraps the page methods of every registered template extension. Other
+    plugins register theirs in their own ready(), possibly after this one,
+    so this runs at the start of each request; already wrapped methods are
+    left alone, so after the first request it only walks a short list.
+    """
+    from netbox.registry import registry
+
+    for extensions in registry['plugins']['template_extensions'].values():
+        for extension in extensions:
+            if not draws_page_content(extension):
+                continue
+            for name in EXTENSION_METHODS:
+                method = getattr(extension, name)
+                if not getattr(method, '_form_cleanup', False):
+                    setattr(extension, name, _extension_method(method))
+
+
 def apply():
+    request_started.connect(wrap_extensions, dispatch_uid='netbox_form_cleanup.wrap_extensions')
     _wrap_whole_panels()
     _wrap_attributes()
     _wrap_custom_fields()

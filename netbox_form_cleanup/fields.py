@@ -132,7 +132,58 @@ def page_attributes(model):
             for name, attr in panel._attrs.items():
                 label = attr.label or ObjectAttributesPanel._name_to_label(name)
                 rows.append((name, capfirst(str(label))))
-    return rows + panels
+    return rows + panels + extension_choices(model)
+
+
+#: PluginTemplateExtension methods that draw content on an object page.
+EXTENSION_METHODS = ('alerts', 'left_page', 'right_page', 'full_width_page')
+
+#: Rule field names for content other plugins add to object pages: panel:extension:<plugin>.<class>.
+EXTENSION_PREFIX = f'{PANEL_PREFIX}extension:'
+
+
+def extension_key(extension):
+    """The rule field name of a template extension class, from its plugin and class name."""
+    return f'{EXTENSION_PREFIX}{extension.__module__.split(".")[0]}.{extension.__name__}'
+
+
+def draws_page_content(extension):
+    """Whether a template extension class draws content on object pages (not only buttons or the page head)."""
+    from netbox.plugins import PluginTemplateExtension
+
+    return any(getattr(extension, name) is not getattr(PluginTemplateExtension, name) for name in EXTENSION_METHODS)
+
+
+def page_extensions(model):
+    """The template extensions other plugins registered for the model's object page that draw content on it."""
+    from netbox.registry import registry
+
+    registered = registry['plugins']['template_extensions'].get(model._meta.label_lower, [])
+    return [extension for extension in registered if draws_page_content(extension)]
+
+
+def _extension_label(extension):
+    """'Device content (NetBox Lifecycle)': the class name in words, and the plugin's name."""
+    import re
+
+    from django.apps import apps
+
+    words = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', extension.__name__).lower()
+    app_label = extension.__module__.split('.')[0]
+    try:
+        plugin = apps.get_app_config(app_label).verbose_name
+    except LookupError:
+        plugin = app_label
+    return _('{name} ({plugin} plugin)').format(name=capfirst(words), plugin=plugin)
+
+
+def extension_choices(model):
+    """
+    (name, label) of the content other plugins add to the model's object page
+    (PluginTemplateExtension). NetBox draws it outside the page's layout, so
+    a rule can only hide all of one extension's content at once.
+    """
+    return [(extension_key(extension), _extension_label(extension)) for extension in page_extensions(model)]
 
 
 #: This plugin's own app: field rules never apply to the rule pages themselves.

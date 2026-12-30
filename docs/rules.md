@@ -49,6 +49,11 @@ Object types without an add or edit page have no form for a rule to change.
   whole panels can be hidden too.
 - Pages that a plugin draws with its own templates follow rules only for tags,
   comments and custom fields.
+- Content that another plugin adds to an object page, such as cards on a
+  device page, is listed under the plugin's name, for example *Device content
+  (Example plugin)*. A rule hides all of that plugin's content on the page at
+  once, with the condition *Always*. The rows of such a card belong to the
+  object the card shows, so hide single rows with a rule for that object type.
 
 ## Object lists
 

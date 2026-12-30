@@ -14,7 +14,10 @@ from dcim.forms import (
 )
 from dcim.models import Device, Site
 from dcim.tables import DeviceTable
+from netbox.plugins import PluginTemplateExtension
+from netbox.registry import registry
 
+from ..fields import extension_key, field_choices
 from ..hooks.forms import hidden_for
 from ..hooks.tables import AUTO_HIDDEN
 from ..models import ConditionChoices
@@ -213,6 +216,36 @@ class DetailTests(NetBoxData, TestCase):
         self.assertNotIn('Note 1', html)
         self.assertNotIn('>Comments<', html)
         self.assertIn('Core', html)
+
+
+class SiteNotes(PluginTemplateExtension):
+    """Content another plugin could add to site pages."""
+    models = ['dcim.site']
+
+    def right_page(self):
+        return '<div>Plugin site notes</div>'
+
+
+@override_settings(LOGIN_REQUIRED=True, EXEMPT_VIEW_PERMISSIONS=['*'])
+class ExtensionTests(NetBoxData, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.make_netbox()
+
+    def setUp(self):
+        registered = registry['plugins']['template_extensions'].setdefault('dcim.site', [])
+        registered.append(SiteNotes)
+        self.addCleanup(registered.remove, SiteNotes)
+        self.client.force_login(self.user)
+
+    def test_rule_hides_plugin_content(self):
+        key = extension_key(SiteNotes)
+        self.assertIn(key, {name for name, _label in field_choices(Site)})
+        self.assertContains(self.client.get(self.site.get_absolute_url()), 'Plugin site notes')
+        self.rule([key], model=Site)
+        page = self.client.get(self.site.get_absolute_url())
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'Plugin site notes')
 
 
 @override_settings(LOGIN_REQUIRED=True, EXEMPT_VIEW_PERMISSIONS=['*'])
