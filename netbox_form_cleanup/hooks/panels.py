@@ -32,7 +32,8 @@ from netbox.models.features import CustomFieldsMixin
 from netbox.ui.panels import CommentsPanel, ObjectAttributesPanel, Panel
 
 from ..fields import CF_PREFIX, EXTENSION_METHODS, draws_page_content, extension_key, is_empty, object_value, panel_key
-from ..rules import DETAIL, get_request, hidden_fields, hide_empty, rules_for
+from ..models import ConditionChoices
+from ..rules import DETAIL, active_rules, get_request, hidden_fields, hide_empty, rules_for
 
 logger = logging.getLogger('netbox_form_cleanup')
 
@@ -53,10 +54,43 @@ def _detail_state(obj):
     return rules, hide_empty(request, 'detail')
 
 
-def _hidden(rules, obj, names):
+def _hidden(rules, obj, names, value_of=None):
     if not rules:
         return set()
-    return hidden_fields(rules, names, value_of=functools.partial(object_value, obj), model=type(obj))
+    value_of = value_of or functools.partial(object_value, obj)
+    return hidden_fields(rules, names, value_of=value_of, model=type(obj))
+
+
+def _row_values(obj, attrs_by_name):
+    """
+    Field values for conditions on an attributes panel. A row that is no
+    field of the object (a card's Manufacturer, read through another
+    object) is judged by the value the row shows.
+    """
+    def value_of(name):
+        attr = attrs_by_name.get(name)
+        if attr is not None and not hasattr(obj, name) and not name.startswith(CF_PREFIX):
+            return attr.get_value(obj)
+        return object_value(obj, name)
+    return value_of
+
+
+def _objectless_hidden(keys):
+    """
+    The rows hidden on an attributes panel drawn without an object, such as
+    a plugin's card about a record that does not exist. Every row there is
+    empty, so "When empty" rules for object pages hide their fields whatever
+    object type they are for (there is no object to tell the type), and so
+    does leaving out empty fields.
+    """
+    request = get_request()
+    if hide_empty(request, 'detail'):
+        return set(keys)
+    hidden = set()
+    for rule in active_rules(request):
+        if rule.in_detail and rule.condition == ConditionChoices.EMPTY:
+            hidden.update(name for name in rule.fields if name in keys)
+    return hidden
 
 
 def _attr_keys(name, attr):
@@ -95,18 +129,21 @@ def _wrap_attributes():
     def wrapped_get_context(self, context):
         ctx = get_context(self, context)
         obj = ctx.get('object')
-        if obj is None or not hasattr(obj, '_meta'):
+        if obj is not None and not hasattr(obj, '_meta'):
             return ctx
         try:
             names = _shown_names(self)
             rows = ctx.get('attrs') or []
             if len(names) != len(rows):
                 return ctx  # Not the layout we know: leave it alone.
-            rules, drop_empty = _detail_state(obj)
-            if not rules and not drop_empty:
-                return ctx
             all_keys = set().union(*(_attr_keys(name, self._attrs[name]) for name in names)) if names else set()
-            hidden = _hidden(rules, obj, all_keys)
+            if obj is None:
+                hidden, drop_empty = _objectless_hidden(all_keys), False
+            else:
+                rules, drop_empty = _detail_state(obj)
+                if not rules and not drop_empty:
+                    return ctx
+                hidden = _hidden(rules, obj, all_keys, _row_values(obj, {name: self._attrs[name] for name in names}))
             kept = []
             for name, row in zip(names, rows):
                 attr = self._attrs[name]

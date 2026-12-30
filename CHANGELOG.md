@@ -12,6 +12,12 @@ Fixed:
 
 - Object pages no longer show "An error occurred when loading content from
   plugin" for plugins that add content to only some parts of a page.
+- *When empty* rules hide the rows of a card that another plugin draws without
+  an object, such as a lifecycle card on a device whose type has no lifecycle
+  record. A card left with no rows is not drawn.
+- A row that a card reads through another object, such as *Manufacturer*, is
+  judged by the value it shows, so *When empty* no longer hides it when it has
+  a value.
 
 ## 0.3.0 (2026-12-22)
 
