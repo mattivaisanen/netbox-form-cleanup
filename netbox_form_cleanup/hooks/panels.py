@@ -279,6 +279,7 @@ def wrap_extensions(**kwargs):
     so this runs at the start of each request; already wrapped methods are
     left alone, so after the first request it only walks a short list.
     """
+    from netbox.plugins import PluginTemplateExtension
     from netbox.registry import registry
 
     for extensions in registry['plugins']['template_extensions'].values():
@@ -287,8 +288,11 @@ def wrap_extensions(**kwargs):
                 continue
             for name in EXTENSION_METHODS:
                 method = getattr(extension, name)
-                if not getattr(method, '_form_cleanup', False):
-                    setattr(extension, name, _extension_method(method))
+                # NetBox skips a method the extension did not override (the base one raises
+                # NotImplementedError); wrapping it would hide that, so only overrides are wrapped.
+                if method is getattr(PluginTemplateExtension, name) or getattr(method, '_form_cleanup', False):
+                    continue
+                setattr(extension, name, _extension_method(method))
 
 
 def apply():

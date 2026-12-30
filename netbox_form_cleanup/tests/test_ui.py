@@ -241,7 +241,9 @@ class ExtensionTests(NetBoxData, TestCase):
     def test_rule_hides_plugin_content(self):
         key = extension_key(SiteNotes)
         self.assertIn(key, {name for name, _label in field_choices(Site)})
-        self.assertContains(self.client.get(self.site.get_absolute_url()), 'Plugin site notes')
+        page = self.client.get(self.site.get_absolute_url())
+        self.assertContains(page, 'Plugin site notes')
+        self.assertNotContains(page, 'An error occurred')  # Methods it does not have are still skipped.
         self.rule([key], model=Site)
         page = self.client.get(self.site.get_absolute_url())
         self.assertEqual(page.status_code, 200)
