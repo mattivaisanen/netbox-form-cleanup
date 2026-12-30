@@ -8,6 +8,11 @@ New:
   cards on a device page. It is listed with the plugin's name in the field list
   and is hidden as a whole.
 
+Fixed:
+
+- Object pages no longer show "An error occurred when loading content from
+  plugin" for plugins that add content to only some parts of a page.
+
 ## 0.3.0 (2026-12-22)
 
 New:
