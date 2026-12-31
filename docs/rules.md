@@ -54,6 +54,10 @@ Object types without an add or edit page have no form for a rule to change.
   (Example plugin)*. A rule hides all of that plugin's content on the page at
   once, with the condition *Always*. The rows of such a card belong to the
   object the card shows, so hide single rows with a rule for that object type.
+  When the card has no object to show, for example a device whose type has no
+  record in that plugin, every row is empty: *When empty* rules for object
+  pages hide those rows whatever object type they are for, and a card left
+  with no rows is not drawn.
 
 ## Object lists
 

@@ -176,6 +176,23 @@ class DetailTests(NetBoxData, TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertNotContains(page, '<h2 class="card-header">Comments')
 
+    def test_plugin_card_rows(self):
+        """A card another plugin draws about a related record, possibly one that does not exist."""
+        from netbox.ui import attrs
+        from netbox.ui.panels import ObjectAttributesPanel
+
+        class SiteCard(ObjectAttributesPanel):
+            title = 'Site Card'
+            manufacturer = attrs.RelatedObjectAttr('device_type.manufacturer')  # read through another object
+            description = attrs.TextAttr('description')
+
+        self.rule(['manufacturer', 'description'], model=Device, condition=ConditionChoices.EMPTY, in_forms=False)
+        self.as_current(self.user)
+        html = SiteCard().render({'object': self.plain})
+        self.assertIn('Maker', html)  # filled through the other object: kept
+        self.assertNotIn('Description', html)
+        self.assertEqual(SiteCard().render({'object': None}), '')  # no record: every row is empty
+
     def render_included(self, obj):
         """NetBox's shared panels as a hand-written (plugin) object page includes them."""
         from netbox.context import current_request
