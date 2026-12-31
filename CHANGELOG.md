@@ -18,6 +18,9 @@ Fixed:
 - A row that a card reads through another object, such as *Manufacturer*, is
   judged by the value it shows, so *When empty* no longer hides it when it has
   a value.
+- Image and file fields without a file, such as a device type's front and rear
+  image, count as empty, so *When empty* rules and leaving out empty fields
+  hide them on forms and object pages.
 
 ## 0.3.0 (2026-12-22)
 

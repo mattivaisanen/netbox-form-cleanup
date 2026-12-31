@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
+from django.db.models.fields.files import FieldFile
 from django.db.models.fields.related import ForeignObjectRel
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
@@ -232,9 +233,15 @@ def global_field_choices():
 
 
 def is_empty(value):
-    """True for None, '', empty lists and related managers without objects. False and 0 are values."""
+    """
+    True for None, '', empty lists, file and image fields without a file,
+    and related managers without objects. False and 0 are values.
+    """
     if value is None:
         return True
+    if isinstance(value, FieldFile):
+        # An image or file field always gives a FieldFile; without a file its name is ''.
+        return not value.name
     if isinstance(value, str):
         return value.strip() == ''
     if isinstance(value, (list, tuple, set, dict)):

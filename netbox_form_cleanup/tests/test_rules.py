@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from core.models import ObjectChange
-from dcim.models import Device, Site
+from dcim.models import Device, DeviceType, Site
 from users.models import Group
 
 from .. import rules
@@ -20,6 +20,13 @@ class EmptyTests(TestCase):
             self.assertTrue(is_empty(value), value)
         for value in (0, False, 'x', [0], {'a': 1}):
             self.assertFalse(is_empty(value), value)
+
+    def test_image_fields(self):
+        # An image field gives a FieldFile even without a file, so its name decides.
+        device_type = DeviceType()
+        self.assertTrue(is_empty(device_type.front_image))
+        device_type.rear_image = 'devicetype-images/rear.png'
+        self.assertFalse(is_empty(device_type.rear_image))
 
 
 class RuleValidationTests(NetBoxData, TestCase):
